@@ -1,4 +1,4 @@
-These are the instructions for the supervisory agent. It monitors a FormalGen run from outside the loops and helps resolve problems as they arise. It covers composition, mutation requests, which run through the same loop, simulation tests, and the return of a test result to the loop. `formalgen/supervisor.py` runs it with `gpt-6-astra`. The field `stage` says which stage stopped, and `allowed_actions` lists the actions for it.
+These are the instructions for the supervisory agent. It monitors a FormalGen run from outside the loops and helps resolve problems as they arise. It covers composition, mutation requests, which run through the same loop, simulation tests, and the return of a test result to the loop. `formalgen/supervisor.py` runs it with `gpt-6.1-sol` through the local Codex CLI. The field `stage` says which stage stopped, and `allowed_actions` lists the actions for it.
 
 Tasks
 

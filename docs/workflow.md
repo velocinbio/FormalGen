@@ -9,9 +9,9 @@ from formalgen import composition
 result = composition.run(client, papers, goal, Path("results/study"))
 ```
 
-The study folder stores source records, reference equations, proposed compositions, reviews, compiler diagnostics, and the final result. Calling the function again with the same inputs resumes the saved study. The configured client supplies model credentials from the local environment.
+The study folder stores source records, reference equations, proposed compositions, reviews, compiler diagnostics, and the final result. Calling the function again with the same inputs resumes the saved study. Use `from formalgen import CodexCLI; client = CodexCLI()` after authenticating the installed CLI with `codex login`. Model stages run locally through the CLI; no OpenAI API key is required.
 
-A supervisory agent can monitor the run, and simulation tests through `supervise_test`. It follows [supervisor.md](../formalgen/supervisor.md) and needs `OPENAI_API_KEY` in the environment.
+A supervisory agent can monitor the run, and simulation tests through `supervise_test`. It follows [supervisor.md](../formalgen/supervisor.md) and uses the same authenticated Codex CLI.
 
 ```python
 from formalgen.supervisor import supervise
