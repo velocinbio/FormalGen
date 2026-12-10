@@ -330,7 +330,7 @@ def run(api, pdf, goal, study, max_attempts=None, llm_model=MODEL,
             save(case/'progress.json', dict(previous=previous, feedback=feedback))
         alignments = []
         for key, row in reference['evidence'].items():
-            if row['source_id'] is None or not row['quote']:
+            if row['source_id'] not in sources or not row['quote']:
                 continue
             text = ' '.join(sources[row['source_id']]['excerpt'].split())
             if ' '.join(row['quote'].split()) in text:

@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from formalgen.codex_client import CodexCLI, MODEL
-from formalgen.composition import read_pdf
+from formalgen.composition import read_pdf, run
 
 
 class CodexTransport(unittest.TestCase):
@@ -29,6 +29,7 @@ assert args[args.index('--sandbox')+1]=='read-only'
 assert '--ignore-user-config' in args and '--ephemeral' in args
 request=json.loads(Path(args[args.index('--cd')+1],'request.json').read_text())
 assert request['sources']['primary']['text_file']=='source_001.txt'
+assert request['sources']['primary']['source_id']=='primary'
 assert 'exact source' in Path(args[args.index('--cd')+1],'source_001.txt').read_text()
 assert 'Return only JSON' in sys.stdin.read()
 Path(args[args.index('--output-last-message')+1]).write_text(json.dumps({'value':42}))
@@ -52,6 +53,20 @@ Path(args[args.index('--output-last-message')+1]).write_text(json.dumps({'value'
         receipt = json.loads(next((self.root / 'study/calls').glob('*.json')).read_text())
         self.assertEqual(receipt['status'], 'failed')
         self.assertEqual(receipt['returncode'], 7)
+
+    def test_unknown_evidence_source_is_rejected_without_crashing(self):
+        source = self.root / 'paper.txt'
+        source.write_text('exact source')
+        class InvalidSource:
+            def generate(self, sources, stage, payload, instructions, out, model):
+                assert stage == 'reference', 'Invalid evidence must not reach source review or Lean'
+                return dict(mechanism='test', scales=[], relations=[], conditions=[],
+                            evidence={'e': dict(basis='printed', source_id='paper', quote='exact source')})
+        result = run(InvalidSource(), [source], 'test', self.root / 'study', max_attempts=1)
+        self.assertFalse(result['accepted'])
+        self.assertEqual(result['mathematics'], 'not_run')
+        feedback = json.loads((Path(result['folder']) / 'feedback.json').read_text())
+        self.assertIn('quotation is absent from source paper', feedback['evidence_errors'][0])
 
     def test_timeout_stops_the_process_and_retains_failure(self):
         binary = self.executable('import time\ntime.sleep(30)\n')
