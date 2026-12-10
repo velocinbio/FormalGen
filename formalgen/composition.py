@@ -6,14 +6,12 @@ import hashlib
 import json
 import re
 import subprocess
-import time
-from uuid import uuid4
 
 from formalgen.prompts import EXPERT
+from formalgen.codex_client import MODEL
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MODEL = "gpt-6-astra"
 
 
 def save(path, record):
@@ -68,27 +66,27 @@ def case_path(pdf, goal, study, llm_model=MODEL, required_representation=None):
 
 
 def pdf_text(pdf):
-    """Extract layout-preserving text and label every physical PDF page."""
-    raw = subprocess.run(
-        ["pdftotext", "-layout", str(Path(pdf).resolve()), "-"],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout
+    """Extract local PDF or UTF-8 reading text and label its source pages."""
+    if Path(pdf).suffix.lower() in (".txt", ".md"):
+        raw = Path(pdf).read_text(encoding="utf-8")
+    else:
+        raw = subprocess.run(
+            ["pdftotext", "-layout", str(Path(pdf).resolve()), "-"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
     pages = raw.rstrip("\f").split("\f")
-    return "\n\n".join(f"PDF PAGE {i}\n{page}" for i, page in enumerate(pages, 1))
+    return "\n\n".join(f"SOURCE PAGE {i}\n{page}" for i, page in enumerate(pages, 1))
 
 
 def read_pdf(api, path, paper_id):
-    """Upload a complete PDF and retain hashes of the file and extracted text."""
+    """Retain local source bytes and their exact quotation index; never upload."""
     path = Path(path).resolve()
     text = pdf_text(path)
-    with path.open("rb") as stream:
-        file_id = api.files.create(file=stream, purpose="user_data").id
     return {
         "paper_id": paper_id,
         "pdf_path": str(path),
-        "file_id": file_id,
         "excerpt": text,
         "pdf_sha256": digest(path.read_bytes()),
         "text_sha256": digest(text),
@@ -97,96 +95,13 @@ def read_pdf(api, path, paper_id):
 
 def ask(api, sources, stage, payload, instructions, out, llm_model=MODEL,
         allow_empty_sources=False):
-    """Run one full-PDF request, or reuse the saved answer to the same request."""
-    from openai import APIConnectionError
-
-    out = Path(out)
-    receipts = {
-        path: json.loads(path.read_text()) for path in sorted((out / "calls").glob("*.json"))
-    }
-    documents = []
-    for paper_id, source in sources.items():
-        documents.extend(
-            [
-                {"type": "input_text", "text": "PDF source_id " + paper_id},
-                {"type": "input_file", "file_id": source["file_id"], "detail": "high"},
-                {"type": "input_text", "text": "Exact quotation index for " + paper_id + "\n" + source["excerpt"]},
-            ]
-        )
-    if documents:
-        documents[-1]["prompt_cache_breakpoint"] = {"mode": "explicit"}
-    elif not allow_empty_sources:
-        raise ValueError("At least one PDF source is required for a composition request")
-    call = dict(
-        model=llm_model,
-        instructions=EXPERT,
-        service_tier='default',
-        max_output_tokens=128000,
-        text={'format': {'type': 'json_object'}},
-        reasoning={"effort": "max"},
-        background=True,
-        store=True,
-        prompt_cache_options={"mode": "explicit", "ttl": "30m"},
-    )
-    request = {
-        "role": "user",
-        "content": [
-            {"type": "input_text", "text": instructions + "\nReturn a JSON object.\n\n" + json.dumps(payload, ensure_ascii=False, default=str)}
-        ],
-    }
-    call["input"] = ([{"role": "user", "content": documents}] if documents else []) + [request]
-    matches = [path for path, row in receipts.items() if row.get('request') == call]
-    retryable = lambda row: (row.get("response", {}).get("status") == "failed"
-        and (row["response"].get("error") or {}).get("code") in
-        {"unknown", "server_error", "internal_server_error", "service_unavailable", "server_is_overloaded"})
-    path = matches[-1] if matches else None
-    if path is not None and retryable(receipts[path]) and len(matches) < 3:
-        # Each failed call stays on disk and the same request is submitted again.
-        time.sleep(10 * 2 ** (len(matches) - 1))
-        path = None
-    if path is not None:
-        receipt = receipts[path]
-        if "response" not in receipt:
-            raise RuntimeError(f"Submission outcome unknown. Reconcile {path} before resubmitting.")
-    else:
-        unresolved = [
-            path
-            for path, row in receipts.items()
-            if row.get("response", {}).get("status") in ("queued", "in_progress")
-            or "response" not in row
-        ]
-        if unresolved:
-            raise RuntimeError(f"Reconcile unresolved submissions before a new request. See {unresolved}")
-        path = out / "calls" / f"{len(receipts) + 1:03d}_{stage}.json"
-        receipt = receipts[path] = {"request": call, "client_request_id": str(uuid4())}
-        save(path, receipt)
-        receipt["response"] = api.with_options(max_retries=0).responses.create(
-            **call, extra_headers={"X-Client-Request-Id": receipt["client_request_id"]}).model_dump(mode="json")
-        save(path, receipt)
-    print(stage, "|", receipt["response"]["status"], flush=True)
-    while receipt["response"]["status"] in ("queued", "in_progress"):
-        time.sleep(10)
-        try:
-            receipt["response"] = api.with_options(max_retries=2).responses.retrieve(receipt["response"]["id"]).model_dump(mode="json")
-        except APIConnectionError:
-            # The background request survives a failed status read.
-            print(stage, "| polling connection lost; retrying the saved response", flush=True)
-            time.sleep(30)
-            continue
-        save(path, receipt)
-    raw = receipt["response"]
-    if retryable(receipt) and sum(row.get('request') == call for row in receipts.values()) < 3:
-        return ask(api, sources, stage, payload, instructions, out, llm_model, allow_empty_sources)
-    if raw["status"] != "completed":
-        raise RuntimeError(f"Incomplete {stage} response ({raw['status']}). See {path}")
-    body = "".join(
-        content["text"]
-        for item in raw["output"]
-        if item["type"] == "message"
-        for content in item["content"]
-        if content["type"] == "output_text"
-    )
-    return json.loads(body)
+    """Run a local Codex CLI stage, retaining its input, result and event log."""
+    from formalgen.codex_client import CodexCLI
+    if not sources and not allow_empty_sources:
+        raise ValueError("At least one source is required for a composition request")
+    client = api if api is not None else CodexCLI()
+    return client.generate(sources, stage, payload, EXPERT + "\n\n" + instructions,
+                           out, model=llm_model)
 
 
 def evidence_errors(reference, sources):
@@ -415,7 +330,7 @@ def run(api, pdf, goal, study, max_attempts=None, llm_model=MODEL,
             save(case/'progress.json', dict(previous=previous, feedback=feedback))
         alignments = []
         for key, row in reference['evidence'].items():
-            if row['source_id'] is None or not row['quote']:
+            if row['source_id'] not in sources or not row['quote']:
                 continue
             text = ' '.join(sources[row['source_id']]['excerpt'].split())
             if ' '.join(row['quote'].split()) in text:

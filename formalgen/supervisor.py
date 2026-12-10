@@ -31,8 +31,8 @@ def fixed_parts(code):
 
 def start(papers, goal, study, llm_model):
     """Run in a new process, so repaired code and prompts take effect."""
-    code = ('import json,sys; from openai import OpenAI; from formalgen.composition import run; '
-            'papers,goal,study,model=json.loads(sys.argv[1]); run(OpenAI(),papers,goal,study,llm_model=model)')
+    code = ('import json,sys; from formalgen import CodexCLI; from formalgen.composition import run; '
+            'papers,goal,study,model=json.loads(sys.argv[1]); run(CodexCLI(),papers,goal,study,llm_model=model)')
     process = subprocess.run([sys.executable, '-c', code, json.dumps([papers, goal, study, llm_model])],
                              cwd=ROOT, capture_output=True, text=True)
     return dict(returncode=process.returncode, output=(process.stdout + process.stderr)[-6000:])
@@ -115,9 +115,9 @@ def return_miss(api, case, goal, study, report, llm_model=MODEL, max_actions=40)
 
 def start_test(output):
     """Run the simulation test in a new process, so repaired code and prompts take effect."""
-    code = ('import json,sys; from openai import OpenAI; from formalgen.simulation import test; '
+    code = ('import json,sys; from formalgen import CodexCLI; from formalgen.simulation import test; '
             'options=json.load(open(sys.argv[1])); '
-            'test(OpenAI(), options.pop("candidate"), options.pop("output"), **options)')
+            'test(CodexCLI(), options.pop("candidate"), options.pop("output"), **options)')
     process = subprocess.run([sys.executable, '-c', code, str(output/'input.json')], cwd=ROOT, capture_output=True, text=True)
     return dict(returncode=process.returncode, output=(process.stdout + process.stderr)[-6000:])
 

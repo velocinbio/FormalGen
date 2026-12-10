@@ -618,7 +618,7 @@ def _artifact_matches(audit, role, value):
 
 
 def repair_failure(api, candidate, reference, source, verification, folder, study,
-                   llm_model="gpt-6-astra"):
+                   llm_model="gpt-6.1-sol"):
     """Run the shared LLM loop for repairing failed Lean proofs."""
     from formalgen.composition import repair_proof_failure
     return repair_proof_failure(api,candidate,reference,source,verification,folder,study,llm_model)
