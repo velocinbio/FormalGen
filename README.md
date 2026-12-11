@@ -46,6 +46,10 @@ Each notebook reads the folder named by `CASE` in its first cells. Run a worked 
 |---|---|---|---|
 | [Sunflower and bamboo](examples/sunflower_bamboo/README.md) | Sunflower phototropism and bamboo radial grading | Light-driven bending slides fibers that reorient the wall reinforcement, in an 11-map composition with 246 theorems | Flexural rigidity of the graded wall at two fiber angles, with a predicted ratio of 2.46 and a simulated ratio of 2.45 |
 
+## Multi-solver evidence
+
+[Run the SolverGen example](examples/solvergen/README.md) to check one model with independent solvers and inspect their evidence under explicit assumptions.
+
 ## PDF collection
 
 ```python

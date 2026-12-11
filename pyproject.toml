@@ -17,10 +17,14 @@ dependencies = [
   "networkx==3.6.1",
 ]
 
+[project.scripts]
+solvergen = "formalgen.solvergen:main"
+
 [project.optional-dependencies]
 notebook = ["jupyterlab==4.6.4", "ipykernel", "nbclient", "nbformat==5.11.1",
             "nbconvert==7.17.1", "beautifulsoup4==4.15.0", "Pillow"]
 benchmark = ["z3-solver==5.1.0.0"]
+solvergen = ["z3-solver>=4.13", "scipy>=1.14", "pymc>=5.17"]
 
 [tool.setuptools]
 packages = ["formalgen"]
