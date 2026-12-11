@@ -1,0 +1,44 @@
+name: SolverGen
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  solver-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install native solvers
+        run: |
+          sudo apt-get -q update
+          sudo apt-get install -y calculix-ccx
+          curl -fsSL --retry 3 https://github.com/leanprover/lean4/releases/download/v4.12.0/lean-4.12.0-linux.tar.zst --output "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/lean-4.12.0-linux/bin" >> "$GITHUB_PATH"
+      - name: Install Python solvers
+        run: python -m pip install '.[solvergen]'
+      - name: Test adapters and orchestration
+        run: |
+          command -v ccx
+          command -v lake
+          python -m unittest discover -s tests -v
+      - name: Verify the packaged CLI example
+        run: |
+          solvergen examples/solvergen/spring.json > "$RUNNER_TEMP/evidence.json"
+          python - "$RUNNER_TEMP/evidence.json" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          profiles = json.loads(Path(sys.argv[1]).read_text())["profiles"]
+          evidence = {item["solver"]: item["status"] for group in profiles.values()
+                      for profile in group for item in profile["evidence"]}
+          assert evidence == dict.fromkeys(("z3", "interval", "lean", "scipy", "pymc"), "supported"), evidence
+          PY

@@ -1,0 +1,139 @@
+{
+  "claims": [
+    {
+      "id": "spring-static-force",
+      "statement": "A linear spring with stiffness 4 N/m produces at most 480 mN of force at integer-mm extensions from 80 mm through 120 mm.",
+      "question": "mathematical_possibility",
+      "assumptions": [
+        "Ideal Hooke law at constant stiffness.",
+        "Force is 4 times extension when using mN and mm.",
+        "The Lean proof covers integer extension in mm. Z3 and interval bounds cover continuous extension."
+      ],
+      "domain": {
+        "extension_mm": [
+          80,
+          120
+        ]
+      },
+      "units": {
+        "x": "mm",
+        "force": "mN"
+      },
+      "parameters": {
+        "z3": {
+          "variables": {
+            "x": "real"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "x": 1
+              },
+              "op": ">=",
+              "rhs": 80
+            },
+            {
+              "coefficients": {
+                "x": 1
+              },
+              "op": "<=",
+              "rhs": 120
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "x": 4
+            },
+            "op": "<=",
+            "rhs": 480
+          }
+        },
+        "interval": {
+          "box": {
+            "x": [
+              80,
+              120
+            ]
+          },
+          "expression": [
+            "*",
+            4,
+            "x"
+          ],
+          "target": [
+            0,
+            480
+          ]
+        },
+        "lean": {
+          "lean_certificate": "spring_bound.lean",
+          "lean_theorem": "spring_force_upper",
+          "lean_proposition": "∀ x : Nat, x ≤ 120 → 4 * x ≤ 480",
+          "lean_standalone": true
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3",
+            "interval"
+          ]
+        },
+        {
+          "solvers": [
+            "lean"
+          ],
+          "requires_support": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "spring-displacement",
+      "question": "physical_feasibility",
+      "statement": "The ideal undamped oscillator predicts displacement within 0.003 m of the reference at 0.25 s.",
+      "assumptions": [
+        "Initial velocity is zero.",
+        "Stiffness and mass are fixed.",
+        "The uncertainty model assigns a 0.001 m standard deviation to initial displacement."
+      ],
+      "domain": {
+        "mass_kg": 1,
+        "stiffness_n_per_m": 4,
+        "time_s": 0.25
+      },
+      "units": {
+        "displacement": "m",
+        "time": "s"
+      },
+      "parameters": {
+        "scipy": {
+          "mass_kg": 1,
+          "spring_constant_n_per_m": 4,
+          "time_s": 0.25,
+          "initial_displacement_m": 0.1,
+          "expected_displacement_m": 0.08775825618903726,
+          "absolute_tolerance_m": 0.003
+        },
+        "pymc": {
+          "mass_kg": 1,
+          "spring_constant_n_per_m": 4,
+          "time_s": 0.25,
+          "initial_displacement_m": 0.1,
+          "expected_displacement_m": 0.08775825618903726,
+          "absolute_tolerance_m": 0.003,
+          "initial_displacement_sd_m": 0.001
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "scipy",
+            "pymc"
+          ]
+        }
+      ]
+    }
+  ]
+}
